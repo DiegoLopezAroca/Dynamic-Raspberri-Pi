@@ -1,0 +1,9 @@
+numpy
+scipy
+scikit-learn
+joblib
+pandas
+matplotlib
+sense-hat
+picamera2
+opencv-python
