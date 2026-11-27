@@ -13,6 +13,7 @@ MODEL_PATH = "models/classifier.joblib"
 # Feature extraction function
 def extract_features(window: np.ndarray) -> np.ndarray:
     """
+    Extract features from a window of raw accelerometer and gyroscope data.
     args:
         window: (1, 6) array of raw accelerometer and gyroscope data.
         A 2D numpy array of shape (WINDOW_SIZE, 6) containing raw accelerometer and gyroscope data.
@@ -26,9 +27,55 @@ def extract_features(window: np.ndarray) -> np.ndarray:
     features = []
     for i in range(window.shape[1]):
         axis_data = window[:, i]
-        features.append(np.mean(axis_data))  # Mean
-        features.append(np.std(axis_data))   # Standard Deviation
-        features.append(np.min(axis_data))   # Minimum
-        features.append(np.max(axis_data))   # Maximum
-        features.append(np.sqrt(np.mean(axis_data**2)))  # RMS
+        features.append(np.mean(axis_data))             # Mean
+        features.append(np.std(axis_data))              # Standard Deviation
+        features.append(np.min(axis_data))              # Minimum
+        features.append(np.max(axis_data))              # Maximum
+        features.append(np.sqrt(np.mean(axis_data**2))) # RMS
+        features.append(np.sum(axis_data**2))           # Signal energy
+        features.append(np.abs(np.mean(axis_data)))     # Mean absolute value
     return np.array(features)
+
+def compute_magnitude(window: np.ndarray) -> np.ndarray:
+    """
+    Compute the magnitude of accelerometer and gyroscope data.
+    args:
+        window: (WINDOW_SIZE, 6) array of raw accelerometer and gyroscope data.
+    returns:
+        magnitudes: (WINDOW_SIZE, 2) array of magnitudes for accelerometer and gyroscope data.
+    """
+    acc_magnitude = np.sqrt(np.sum(window[:, :3]**2, axis=1))  # Magnitude of accelerometer data
+    gyr_magnitude = np.sqrt(np.sum(window[:, 3:]**2, axis=1))  # Magnitude of gyroscope data
+    return np.column_stack((acc_magnitude, gyr_magnitude))
+
+def correlation_coefficient(window: np.ndarray) -> np.ndarray:
+    """
+    Compute the correlation coefficient between accelerometer and gyroscope data.
+    args:
+        window: (WINDOW_SIZE, 6) array of raw accelerometer and gyroscope data.
+    returns:
+        corr_coeff: (1, 1) array containing the correlation coefficient.
+    """
+    acc_data = window[:, :3]
+    gyr_data = window[:, 3:]
+    corr_matrix = np.corrcoef(acc_data.T, gyr_data.T)
+    corr_coeff = corr_matrix[:3, 3:6].mean()  # Average correlation between accelerometer and gyroscope axes
+    return np.array([corr_coeff])
+
+def frequency_domain_features(window: np.ndarray) -> np.ndarray:
+    """
+    Compute frequency domain features using FFT.
+    args:
+        window: (WINDOW_SIZE, 6) array of raw accelerometer and gyroscope data.
+    returns:
+        freq_features: (1, n) array of frequency domain features.
+    """
+    freq_features = []
+    for i in range(window.shape[1]):
+        axis_data = window[:, i]
+        fft_values = np.fft.fft(axis_data)
+        fft_magnitude = np.abs(fft_values)
+        freq_features.append(np.mean(fft_magnitude))  # Mean of FFT magnitudes
+        freq_features.append(np.std(fft_magnitude))   # Std of FFT magnitudes
+        freq_features.append(np.max(fft_magnitude))   # Max of FFT magnitudes
+    return np.array(freq_features)
