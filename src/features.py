@@ -10,6 +10,23 @@ WINDOW_SIZE = 25       # 1.0 seconds to 25 Hz
 STEP_SIZE = 12         # 50% of the window size
 MODEL_PATH = "models/classifier.joblib"
 
+def create_windows(data: np.ndarray, window_size: int, step_size: int) -> list[np.ndarray]:
+    """
+    Create overlapping windows from the input data.
+    args:
+        data: (n_samples, n_features) array of raw accelerometer and gyroscope data.
+        window_size: Size of each window (number of samples).
+        step_size: Step size for creating overlapping windows (number of samples).
+    returns:
+        windows: List of (window_size, n_features) arrays representing overlapping windows.
+    """
+    windows = []
+    # Create overlapping windows from the input data
+    for start in range(0, len(data) - window_size + 1, step_size):
+        end = start + window_size
+        windows.append(data[start:end])
+    return windows
+
 # Feature extraction function
 def extract_features(window: np.ndarray) -> np.ndarray:
     """
@@ -60,6 +77,9 @@ def correlation_coefficient(window: np.ndarray) -> np.ndarray:
     gyr_data = window[:, 3:]
     corr_matrix = np.corrcoef(acc_data.T, gyr_data.T)
     corr_coeff = corr_matrix[:3, 3:6].mean()  # Average correlation between accelerometer and gyroscope axes
+    # Protect against NaN values in case of constant signals
+    if np.isnan(corr_coeff):
+        corr_coeff = 0.0
     return np.array([corr_coeff])
 
 def frequency_domain_features(window: np.ndarray) -> np.ndarray:
@@ -90,7 +110,8 @@ def extract_all_features(window: np.ndarray) -> np.ndarray:
         (mean, std, min, max, RMS, energy, mean absolute value, magnitude, correlation coefficient, frequency domain features)
     """
     time_features = extract_features(window)
+    magnitude_features = compute_magnitude(window)
     freq_features = frequency_domain_features(window)
     corr_coeff = correlation_coefficient(window)
-    all_features = np.concatenate((time_features, freq_features, corr_coeff))
+    all_features = np.concatenate((time_features, magnitude_features, freq_features, corr_coeff))
     return all_features
