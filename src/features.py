@@ -6,7 +6,7 @@ CLASSES = ["idle", "translate", "rotate", "raise"]
 TARGET_SEQUENCE = ["translate", "rotate", "translate", "raise"]
 
 SAMPLE_RATE_HZ = 25
-WINDOW_SIZE = 25       # 1.0 seconds to 50 Hz
+WINDOW_SIZE = 25       # 1.0 seconds to 25 Hz
 STEP_SIZE = 12         # 50% of the window size
 MODEL_PATH = "models/classifier.joblib"
 
@@ -79,3 +79,18 @@ def frequency_domain_features(window: np.ndarray) -> np.ndarray:
         freq_features.append(np.std(fft_magnitude))   # Std of FFT magnitudes
         freq_features.append(np.max(fft_magnitude))   # Max of FFT magnitudes
     return np.array(freq_features)
+
+def extract_all_features(window: np.ndarray) -> np.ndarray:
+    """
+    Extract all features from a window of raw accelerometer and gyroscope data.
+    args:
+        window: (WINDOW_SIZE, 6) array of raw accelerometer and gyroscope data.
+    returns:
+        all_features: (1, n) array of all extracted features.
+        (mean, std, min, max, RMS, energy, mean absolute value, magnitude, correlation coefficient, frequency domain features)
+    """
+    time_features = extract_features(window)
+    freq_features = frequency_domain_features(window)
+    corr_coeff = correlation_coefficient(window)
+    all_features = np.concatenate((time_features, freq_features, corr_coeff))
+    return all_features
