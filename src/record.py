@@ -7,8 +7,10 @@ from sense_hat import SenseHat
 
 def record_one_trial(sense: SenseHat, duration_s: float, hz: float, label: str, trial_id: str) -> list[list]:
     """Record a single trial of raw accelerometer and gyroscope samples."""
-    period = 1.0 / hz
+    period = 1.0 / hz # 1.0 is the time between samples in seconds, and hz is the number of samples per second.
     rows = []
+
+    # Get the current time in seconds since an arbitrary point (monotonic clock)
     start = time.monotonic()
     next_tick = start
 
@@ -19,7 +21,12 @@ def record_one_trial(sense: SenseHat, duration_s: float, hz: float, label: str, 
             break
 
         # Read raw sensor vectors and attach timestamp, label, and trial_id
+        # The accelerometer measures acceleration in g's (gravitational force) along the x, y, and z axes.
+        # Returns a dictionary with keys 'x', 'y', 'z' for accelerometer readings.
         acc = sense.get_accelerometer_raw()
+
+        # The gyroscope measures angular velocity in degrees per second along the x, y, and z axes.
+        # Returns a dictionary with keys 'x', 'y', 'z' for gyroscope readings.
         gyr = sense.get_gyroscope_raw()
         rows.append([
             f"{now:.6f}",
@@ -29,6 +36,7 @@ def record_one_trial(sense: SenseHat, duration_s: float, hz: float, label: str, 
             trial_id,
         ])
 
+        # Wait until the next tick to maintain the desired sampling rate
         next_tick += period
         sleep_s = next_tick - time.monotonic()
         if sleep_s > 0:

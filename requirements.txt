@@ -4,6 +4,6 @@ scikit-learn
 joblib
 pandas
 matplotlib
-sense-hat
+sense-hat; sys_platform == "linux"
 picamera2
 opencv-python

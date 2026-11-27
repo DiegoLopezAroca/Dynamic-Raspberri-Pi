@@ -6,8 +6,8 @@ CLASSES = ["idle", "translate", "rotate", "raise"]
 TARGET_SEQUENCE = ["translate", "rotate", "translate", "raise"]
 
 SAMPLE_RATE_HZ = 50
-WINDOW_SIZE = 50       # 1.0 seconds to 50 Hz
-STEP_SIZE = 25         # 50% of the window size
+WINDOW_SIZE = 34       # 1.0 seconds to 50 Hz
+STEP_SIZE = 17         # 50% of the window size
 MODEL_PATH = "models/classifier.joblib"
 
 # Feature extraction function
@@ -17,4 +17,12 @@ def extract_features(window: np.ndarray) -> np.ndarray:
     and return a 1D feature vector.
     """
     # We will implement here mean, std, min, max, RMS, magnitudes, etc.
-    raise NotImplementedError
+    features = []
+    for i in range(window.shape[1]):
+        axis_data = window[:, i]
+        features.append(np.mean(axis_data))  # Mean
+        features.append(np.std(axis_data))   # Standard Deviation
+        features.append(np.min(axis_data))   # Minimum
+        features.append(np.max(axis_data))   # Maximum
+        features.append(np.sqrt(np.mean(axis_data**2)))  # RMS
+    return np.array(features)
