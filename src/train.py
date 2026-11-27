@@ -2,31 +2,87 @@ import csv
 import statistics
 from pathlib import Path
 import features
+import numpy as np
+from sklearn.ensemble import RandomForestClassifier
+from sklearn.model_selection import GroupKFold, cross_val_score
+import joblib
 
-for file in sorted(Path("data/train").rglob("*.csv")):
+# Dataset containers
+X = []
+y = []
+groups = []
+
+for file in sorted(Path("../data/train").rglob("*.csv")):
     with file.open("r", newline="") as f:
         rows = list(csv.DictReader(f))
 
-    if len(rows) < 2:
-        print(f"{file}: insufficient samples")
-        continue
+        # Load data
+        data = []
+        for row in rows:
+            data.append([
+                float(row["acc_x"]),
+                float(row["acc_y"]),
+                float(row["acc_z"]),
+                float(row["gyro_x"]),
+                float(row["gyro_y"]),
+                float(row["gyro_z"]),
+            ])
+        data = np.array(data)
+        # Extract movement label from folder name
+        label = file.parent.name
 
-    timestamps = [
-        float(row["timestamp"]) for row in rows
-    ]
+        # Divide recording into overlapping windows
+        windows = features.create_windows(
+            data,
+            features.WINDOW_SIZE,
+            features.STEP_SIZE
+        )
 
-    intervals = [
-        timestamps[i + 1] - timestamps[i]
-        for i in range(len(timestamps) - 1)
-    ]
+        # Extract features from every window
+        for window in windows:
 
-    mean_dt = statistics.mean(intervals)
-    effective_hz = 1 / mean_dt
-    duration = timestamps[-1] - timestamps[0]
+            feature_vector = features.extract_all_features(window)
 
-    print(
-        f"{file.name:35} "
-        f"samples={len(rows):3} "
-        f"duration={duration:.2f}s "
-        f"frequency={effective_hz:.2f} Hz"
-    )
+            X.append(feature_vector)
+            y.append(label)
+            groups.append(file.stem)
+
+        print(
+            f"{file.name}: "
+            f"{len(windows)} windows, "
+            f"label={label}"
+        )
+
+# Convert lists into NumPy arrays
+X = np.array(X)
+y = np.array(y)
+groups = np.array(groups)
+
+print("\n----- DATASET SUMMARY -----")
+
+print("X shape:", X.shape)
+print("y shape:", y.shape)
+
+print("\nMovement distribution:")
+
+for label in np.unique(y):
+    print(f"{label}: {np.sum(y == label)} windows")
+
+# Model training and evaluation
+print("\n----- MODEL TRAINING AND EVALUATION -----")
+model = RandomForestClassifier(n_estimators=100, random_state=42)
+
+# Use GroupKFold for cross-validation
+gkf = GroupKFold(n_splits=5)
+scores = cross_val_score(model, X, y, cv=gkf, groups=groups)
+
+print(f"\nCross-validation scores: {scores}")
+print(f"Mean CV score: {statistics.mean(scores):.3f} (+/- {statistics.stdev(scores) * 2:.3f})")
+
+# Train the model on the entire dataset
+model.fit(X, y)
+
+print("\nModel trained on the entire dataset.")
+
+# Save the trained model
+joblib.dump(model, "../models/trained_model.pkl")

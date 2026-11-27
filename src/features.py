@@ -100,18 +100,32 @@ def frequency_domain_features(window: np.ndarray) -> np.ndarray:
         freq_features.append(np.max(fft_magnitude))   # Max of FFT magnitudes
     return np.array(freq_features)
 
+
 def extract_all_features(window: np.ndarray) -> np.ndarray:
     """
-    Extract all features from a window of raw accelerometer and gyroscope data.
-    args:
-        window: (WINDOW_SIZE, 6) array of raw accelerometer and gyroscope data.
-    returns:
-        all_features: (1, n) array of all extracted features.
-        (mean, std, min, max, RMS, energy, mean absolute value, magnitude, correlation coefficient, frequency domain features)
+    Extract all features from one sensor window.
     """
+    # 42 temporal features: 7 statistics x 6 axes
     time_features = extract_features(window)
-    magnitude_features = compute_magnitude(window)
+
+    # Calculate acceleration and gyroscope magnitudes
+    magnitudes = compute_magnitude(window)
+
+    # 14 magnitude features: 7 statistics x 2 magnitudes
+    magnitude_features = extract_features(magnitudes)
+
+    # 18 frequency-domain features: 3 x 6 axes
     freq_features = frequency_domain_features(window)
+
+    # 1 correlation feature
     corr_coeff = correlation_coefficient(window)
-    all_features = np.concatenate((time_features, magnitude_features, freq_features, corr_coeff))
+
+    # Combine all features into one 1D vector
+    all_features = np.concatenate((
+        time_features,
+        magnitude_features,
+        freq_features,
+        corr_coeff
+    ))
+
     return all_features
