@@ -76,8 +76,10 @@ model = RandomForestClassifier(n_estimators=100, random_state=42)
 gkf = GroupKFold(n_splits=5)
 scores = cross_val_score(model, X, y, cv=gkf, groups=groups)
 
-print(f"\nCross-validation scores: {scores}")
-print(f"Mean CV score: {statistics.mean(scores):.3f} (+/- {statistics.stdev(scores) * 2:.3f})")
+print(
+    f"Mean CV accuracy: {statistics.mean(scores):.3f} "
+    f"(+/- {statistics.stdev(scores):.3f})"
+)
 
 # Train the model on the entire dataset
 model.fit(X, y)
@@ -85,4 +87,7 @@ model.fit(X, y)
 print("\nModel trained on the entire dataset.")
 
 # Save the trained model
-joblib.dump(model, "../models/trained_model.pkl")
+model_dir = Path("models")
+model_dir.mkdir(parents=True, exist_ok=True)
+
+joblib.dump(model, model_dir / "trained_model.pkl")
