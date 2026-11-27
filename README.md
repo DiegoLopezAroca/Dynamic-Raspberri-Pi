@@ -60,7 +60,7 @@ Ensure the Python environment has the required libraries installed (runs complet
 │   ├── train/              # Labeled training trials (min. 8 trials per class, ~5s each)
 │   └── test/               # Separately recorded test trials (min. 4 trials per class, ~5s each)
 ├── models/
-│   └── classifier.joblib   # Trained classifier and scaler/pipeline artifact
+│   └── classifier.pkl   # Trained classifier and scaler/pipeline artifact
 ├── src/
 │   ├── inspect_sensor.py   # Script to verify sampling interval and axis responses
 │   ├── record.py           # CLI tool to record labeled IMU trials
