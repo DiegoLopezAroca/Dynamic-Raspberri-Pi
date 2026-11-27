@@ -66,7 +66,7 @@ def main():
 
                 # Make prediction
                 prediction = model.predict(
-                    feature_vector.reshape(1, -1)
+                    feature_vector.reshape(1, -1) # we reshape because the model expects a 2D array (n_samples, n_features)
                 )[0]
 
                 # Get prediction probabilities
