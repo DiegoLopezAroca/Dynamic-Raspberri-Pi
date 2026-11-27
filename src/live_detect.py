@@ -1,4 +1,3 @@
-
 import time
 from collections import deque
 from pathlib import Path
@@ -9,9 +8,11 @@ from sense_hat import SenseHat
 
 import features
 
+SEQUENCE = ["translate", "rotate", "translate", "raise"]
+IGNORE_LABELS = {"idle", "stationary", "none"}  # Adjust if your classes use another rest name
+
 
 def main():
-    # Load the trained model
     model_path = Path("models/trained_model.pkl")
 
     if not model_path.exists():
@@ -20,71 +21,77 @@ def main():
         return
 
     model = joblib.load(model_path)
-
-    # Initialize the Sense HAT
     sense = SenseHat()
 
-    # Buffer for the latest sensor readings
     buffer = deque(maxlen=features.WINDOW_SIZE)
-
-    # Sampling configuration
     period = 1.0 / features.SAMPLE_RATE_HZ
     total_samples = 0
 
-    print("\n----- LIVE MOVEMENT DETECTION -----")
-    print("Move the Raspberry Pi to detect movements.")
+    step_index = 0
+    last_accepted_prediction = None
+
+    print("\n----- LIVE SEQUENCE DETECTION -----")
+    print("Expected sequence:", " -> ".join(SEQUENCE))
     print("Press Ctrl+C to stop.\n")
 
     next_tick = time.monotonic()
 
     try:
         while True:
-            # Read accelerometer and gyroscope
             acc = sense.get_accelerometer_raw()
             gyr = sense.get_gyroscope_raw()
 
-            # Combine the six sensor axes
             sample = [
                 acc["x"], acc["y"], acc["z"],
-                gyr["x"], gyr["y"], gyr["z"]
+                gyr["x"], gyr["y"], gyr["z"],
             ]
 
             buffer.append(sample)
             total_samples += 1
 
-            # Predict when a complete window is available.
-            # Then predict again every STEP_SIZE samples.
             if (
                 len(buffer) == features.WINDOW_SIZE
-                and (total_samples - features.WINDOW_SIZE)
-                % features.STEP_SIZE == 0
+                and (total_samples - features.WINDOW_SIZE) % features.STEP_SIZE == 0
             ):
                 window = np.array(buffer)
+                feature_vector = features.extract_all_features(window).reshape(1, -1)
 
-                # Extract the same features used during training
-                feature_vector = features.extract_all_features(window)
+                prediction = model.predict(feature_vector)[0]
+                probabilities = model.predict_proba(feature_vector)[0]
+                confidence = float(np.max(probabilities)) * 100.0
 
-                # Make prediction
-                prediction = model.predict(
-                    feature_vector.reshape(1, -1) # we reshape because the model expects a 2D array (n_samples, n_features)
-                )[0]
+                expected = SEQUENCE[step_index]
+                status = "HOLD"
 
-                # Get prediction probabilities
-                probabilities = model.predict_proba(
-                    feature_vector.reshape(1, -1)
-                )[0]
-
-                confidence = np.max(probabilities) * 100
+                if prediction in IGNORE_LABELS or prediction == last_accepted_prediction:
+                    status = "IGNORED (same/rest)"
+                elif prediction == expected:
+                    step_index += 1
+                    last_accepted_prediction = prediction
+                    if step_index == len(SEQUENCE):
+                        status = "SEQUENCE COMPLETE!"
+                        step_index = 0
+                        last_accepted_prediction = None
+                    else:
+                        status = f"STEP OK -> next: {SEQUENCE[step_index]}"
+                else:
+                    # Wrong order: restart sequence, or start at step 1 if it matches first move
+                    if prediction == SEQUENCE[0]:
+                        step_index = 1
+                        last_accepted_prediction = prediction
+                        status = f"WRONG ORDER (restarted at step 1 -> next: {SEQUENCE[step_index]})"
+                    else:
+                        step_index = 0
+                        last_accepted_prediction = None
+                        status = f"WRONG ORDER (expected '{expected}', reset to start)"
 
                 print(
-                    f"Movement: {prediction:<10} "
-                    f"Confidence: {confidence:.1f}%"
+                    f"Pred: {prediction:<10} ({confidence:5.1f}%) | "
+                    f"Step: {step_index}/{len(SEQUENCE)} | {status}"
                 )
 
-            # Maintain the target sampling rate
             next_tick += period
             sleep_time = next_tick - time.monotonic()
-
             if sleep_time > 0:
                 time.sleep(sleep_time)
 
